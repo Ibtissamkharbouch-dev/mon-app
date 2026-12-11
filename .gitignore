@@ -1,0 +1,33 @@
+# Variables d'environnement et secrets
+.env
+.env.*
+!.env.example
+
+# Backend (Java / Maven)
+backend/target/
+*.jar
+*.war
+*.ear
+*.log
+
+# Frontend (Angular / Node)
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+frontend/coverage/
+frontend/.sass-cache/
+
+# IDEs & Éditeurs
+.idea/
+*.iml
+.vscode/
+!.vscode/extensions.json
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+
+# Système (Windows / macOS)
+.DS_Store
+Thumbs.db
+Desktop.ini
