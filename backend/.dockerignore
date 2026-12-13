@@ -1,0 +1,23 @@
+# Build Maven local
+target/
+*.jar
+*.war
+*.ear
+*.log
+
+# Git & CI
+.git/
+.gitignore
+
+# IDE & éditeurs
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+
+# Variables d'environnement & docs
+.env
+.env.*
+README.md

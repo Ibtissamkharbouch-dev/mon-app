@@ -1,0 +1,19 @@
+# Dépendances & builds locaux
+node_modules/
+dist/
+.angular/
+coverage/
+npm-debug.log*
+
+# Git & CI
+.git/
+.gitignore
+
+# IDE & éditeurs
+.idea/
+.vscode/
+
+# Variables d'environnement & docs
+.env
+.env.*
+README.md
