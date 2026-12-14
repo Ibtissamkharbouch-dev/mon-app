@@ -1,7 +1,8 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
-import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DatePipe } from '@angular/common';
 import { DocumentItem, DocumentService } from '../../core/document.service';
+import { extractErrorMessage } from '../../core/api-error.model';
 
 @Component({
   selector: 'app-documents',
@@ -9,10 +10,20 @@ import { DocumentItem, DocumentService } from '../../core/document.service';
   template: `
     <main class="min-h-screen bg-slate-50 py-10 px-4">
       <div class="max-w-3xl mx-auto space-y-6">
-        <header class="flex items-center justify-between">
+        <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 class="text-2xl font-bold text-slate-900">Documents</h1>
-            <p class="text-sm text-slate-500">{{ totalCount() }} document(s) en base PostgreSQL</p>
+            <p class="text-sm text-slate-500">{{ totalElements() }} document(s) trouvé(s)</p>
+          </div>
+
+          <!-- Barre de recherche -->
+          <div class="flex gap-2">
+            <input
+              type="search"
+              [value]="searchQuery()"
+              (input)="onSearchInput($event)"
+              placeholder="Rechercher par titre..."
+              class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
           </div>
         </header>
 
@@ -51,13 +62,13 @@ import { DocumentItem, DocumentService } from '../../core/document.service';
           </button>
         </form>
 
-        <!-- Liste des documents -->
+        <!-- Liste paginée -->
         <section class="space-y-3">
           @if (isLoading()) {
             <p class="text-sm text-slate-500">Chargement...</p>
           } @else if (documents().length === 0) {
             <div class="bg-white border border-dashed border-slate-300 rounded-xl p-8 text-center text-sm text-slate-500">
-              Aucun document pour le moment. Crée le premier ci-dessus.
+              Aucun document ne correspond à ta recherche.
             </div>
           } @else {
             @for (doc of documents(); track doc.id) {
@@ -83,6 +94,31 @@ import { DocumentItem, DocumentService } from '../../core/document.service';
                 </button>
               </article>
             }
+
+            <!-- Contrôles de pagination -->
+            @if (totalPages() > 1) {
+              <div class="flex items-center justify-between pt-2">
+                <button
+                  type="button"
+                  (click)="goToPage(currentPage() - 1)"
+                  [disabled]="isFirstPage()"
+                  class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer">
+                  Précédent
+                </button>
+
+                <span class="text-sm text-slate-600">
+                  Page {{ currentPage() + 1 }} / {{ totalPages() }}
+                </span>
+
+                <button
+                  type="button"
+                  (click)="goToPage(currentPage() + 1)"
+                  [disabled]="isLastPage()"
+                  class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer">
+                  Suivant
+                </button>
+              </div>
+            }
           }
         </section>
       </div>
@@ -94,10 +130,17 @@ export class DocumentsComponent implements OnInit {
   private readonly documentService = inject(DocumentService);
 
   protected readonly documents = signal<DocumentItem[]>([]);
+  protected readonly searchQuery = signal('');
+  protected readonly currentPage = signal(0);
+  protected readonly pageSize = 5;
+  protected readonly totalElements = signal(0);
+  protected readonly totalPages = signal(0);
+  protected readonly isFirstPage = signal(true);
+  protected readonly isLastPage = signal(true);
+
   protected readonly isLoading = signal(false);
   protected readonly isSubmitting = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
-  protected readonly totalCount = computed(() => this.documents().length);
 
   protected readonly form = this.fb.nonNullable.group({
     title: ['', [Validators.required, Validators.maxLength(255)]],
@@ -110,16 +153,35 @@ export class DocumentsComponent implements OnInit {
 
   protected loadDocuments(): void {
     this.isLoading.set(true);
-    this.documentService.list().subscribe({
-      next: (items) => {
-        this.documents.set(items);
-        this.isLoading.set(false);
-      },
-      error: () => {
-        this.errorMessage.set('Impossible de charger les documents.');
-        this.isLoading.set(false);
-      },
-    });
+    this.documentService
+      .list(this.searchQuery(), this.currentPage(), this.pageSize)
+      .subscribe({
+        next: (response) => {
+          this.documents.set(response.content);
+          this.totalElements.set(response.totalElements);
+          this.totalPages.set(response.totalPages);
+          this.isFirstPage.set(response.first);
+          this.isLastPage.set(response.last);
+          this.isLoading.set(false);
+        },
+        error: (err) => {
+          this.errorMessage.set(extractErrorMessage(err, 'Impossible de charger les documents.'));
+          this.isLoading.set(false);
+        },
+      });
+  }
+
+  protected onSearchInput(event: Event): void {
+    const value = (event.target as HTMLInputElement).value;
+    this.searchQuery.set(value);
+    this.currentPage.set(0);
+    this.loadDocuments();
+  }
+
+  protected goToPage(page: number): void {
+    if (page < 0 || page >= this.totalPages()) return;
+    this.currentPage.set(page);
+    this.loadDocuments();
   }
 
   protected onSubmit(): void {
@@ -129,13 +191,14 @@ export class DocumentsComponent implements OnInit {
     this.errorMessage.set(null);
 
     this.documentService.create(this.form.getRawValue()).subscribe({
-      next: (created) => {
-        this.documents.update((list) => [created, ...list]);
+      next: () => {
         this.form.reset();
         this.isSubmitting.set(false);
+        this.currentPage.set(0);
+        this.loadDocuments();
       },
-      error: () => {
-        this.errorMessage.set('Erreur lors de la création du document.');
+      error: (err) => {
+        this.errorMessage.set(extractErrorMessage(err, 'Erreur lors de la création du document.'));
         this.isSubmitting.set(false);
       },
     });
@@ -151,7 +214,7 @@ export class DocumentsComponent implements OnInit {
         link.click();
         window.URL.revokeObjectURL(url);
       },
-      error: () => this.errorMessage.set('Erreur lors du téléchargement du PDF.'),
+      error: (err) => this.errorMessage.set(extractErrorMessage(err, 'Erreur lors du téléchargement du PDF.')),
     });
   }
 }

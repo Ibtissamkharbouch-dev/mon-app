@@ -22,7 +22,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-
 class DocumentControllerIntegrationTest extends AbstractIntegrationTest {
 
         @Autowired
@@ -65,9 +64,9 @@ class DocumentControllerIntegrationTest extends AbstractIntegrationTest {
                 mockMvc.perform(get("/api/documents")
                                 .with(jwt()))
                                 .andExpect(status().isOk())
-                                .andExpect(jsonPath("$", hasSize(1)))
-                                .andExpect(jsonPath("$[0].id").value(created.id()))
-                                .andExpect(jsonPath("$[0].title").value("Rapport d'audit Q4"));
+                                .andExpect(jsonPath("$.content", hasSize(1)))
+                                .andExpect(jsonPath("$.content[0].id").value(created.id()))
+                                .andExpect(jsonPath("$.content[0].title").value("Rapport d'audit Q4"));
 
                 // 3. Téléchargement du PDF via GET /api/documents/{id}/pdf
                 MvcResult pdfResult = mockMvc.perform(get("/api/documents/{id}/pdf", created.id())

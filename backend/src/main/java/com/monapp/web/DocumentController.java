@@ -6,11 +6,18 @@ import com.monapp.pdf.PdfExportService;
 import com.monapp.web.dto.CreateDocumentRequest;
 import com.monapp.web.dto.DocumentResponse;
 import jakarta.validation.Valid;
+import com.monapp.web.dto.PageResponse;
+
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 
 @RestController
 @RequestMapping("/api/documents")
@@ -24,12 +31,24 @@ public class DocumentController {
         this.pdfExportService = pdfExportService;
     }
 
+    // @GetMapping
+    // public List<DocumentResponse> list() {
+    // return repository.findAllByOrderByCreatedAtDesc()
+    // .stream()
+    // .map(DocumentResponse::from)
+    // .toList();
+    // }
+
     @GetMapping
-    public List<DocumentResponse> list() {
-        return repository.findAllByOrderByCreatedAtDesc()
-                .stream()
-                .map(DocumentResponse::from)
-                .toList();
+    public PageResponse<DocumentResponse> list(
+            @RequestParam(required = false) String query,
+            @PageableDefault(size = 10, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+
+        Page<DocumentEntity> page = (query != null && !query.isBlank())
+                ? repository.findByTitleContainingIgnoreCase(query.trim(), pageable)
+                : repository.findAll(pageable);
+
+        return PageResponse.from(page.map(DocumentResponse::from));
     }
 
     @PostMapping

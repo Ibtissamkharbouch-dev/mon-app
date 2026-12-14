@@ -2,6 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
+import { extractErrorMessage } from '../../core/api-error.model';
 
 @Component({
   selector: 'app-login',
@@ -73,10 +74,10 @@ export class LoginComponent {
         this.isSubmitting.set(false);
         this.router.navigate(['/documents']);
       },
-      error: () => {
-        this.errorMessage.set('Identifiants invalides.');
+      error: (err) => {
+        this.errorMessage.set(extractErrorMessage(err, 'Identifiants invalides.'));
         this.isSubmitting.set(false);
-      },
+      }
     });
   }
 }
